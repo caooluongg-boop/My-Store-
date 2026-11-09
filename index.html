@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kho ứng dụng – Không quảng cáo, không hút máu</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='28' fill='%2358c20f'/%3E%3Cpath d='M42 30 22 50l20 20M58 30l20 20-20 20' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+/* ---------- Màu & biến ---------- */
+:root {
+  --bg: #ffffff;
+  --surface: #f1f3f4;
+  --text: #1f1f1f;
+  --muted: #5f6368;
+  --line: #e3e5e8;
+  --brand: #1e7a00;
+  --fill: #58c20f;
+  --on-fill: #0b1a00;
+  --danger: #d93025;
+  --shadow: 0 1px 2px rgba(60,64,67,.25), 0 1px 3px 1px rgba(60,64,67,.12);
+  --nav-h: 76px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121312;
+    --surface: #242624;
+    --text: #e8eae8;
+    --muted: #a3a8a3;
+    --line: #343734;
+    --brand: #8ae24a;
+    --danger: #f28b82;
+    --shadow: 0 1px 3px rgba(0,0,0,.6);
+  }
+}
+
+/* ---------- Nền tảng ---------- */
+*, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+  background: var(--bg);
+  color: var(--text);
+  font: 400 1rem/1.45 "Outfit", "Google Sans", Roboto, "Segoe UI", system-ui, sans-serif;
+}
+a { color: inherit; text-decoration: none; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.wrap { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+.icon { width: 1em; height: 1em; fill: none; stroke: currentColor; }
+
+/* ---------- Thanh tìm kiếm & chip ---------- */
+.top {
+  position: sticky; top: 0; z-index: 5;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 0 8px;
+  background: var(--bg);
+}
+.search {
+  display: flex; align-items: center; gap: 12px;
+  height: 52px; padding: 6px 16px;
+  border-radius: 999px; background: var(--surface);
+}
+.search .icon { font-size: 22px; color: var(--muted); stroke-width: 2.2; flex: none; }
+.search input {
+  flex: 1; min-width: 0; border: 0; background: transparent;
+  color: var(--text); font: inherit;
+}
+.search input:focus-visible { outline: 0; }
+.search input::placeholder { color: var(--muted); }
+
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 14px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; padding: 7px 16px; border-radius: 10px;
+  border: 1px solid var(--line); background: transparent;
+  color: var(--text); font: inherit; font-size: .92rem; cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--fill); border-color: var(--fill); color: var(--on-fill); font-weight: 600; }
+
+/* ---------- Mục ---------- */
+.section { margin-top: 30px; }
+.section:first-child { margin-top: 8px; }
+.section h2 { margin: 0 0 4px; font-size: 1.25rem; font-weight: 600; }
+.section .sub { margin: 0 0 12px; color: var(--muted); font-size: .9rem; }
+
+/* Icon app dùng chung */
+.app-icon { display: block; object-fit: cover; border-radius: 22%; box-shadow: var(--shadow); }
+
+/* Hàng app kéo ngang */
+.scroller {
+  display: flex; gap: 14px; margin: 0 -16px; padding: 4px 16px 10px;
+  overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+}
+.scroller::-webkit-scrollbar { display: none; }
+.tile { flex: none; width: 124px; scroll-snap-align: start; }
+.tile .app-icon { width: 124px; height: 124px; }
+.tile-name { margin: 10px 0 0; font-size: .95rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-meta { margin: 0; color: var(--muted); font-size: .8rem; }
+
+/* Danh sách app */
+.row { display: flex; align-items: center; gap: 14px; padding: 12px 0; }
+.row .app-icon { width: 64px; height: 64px; }
+.row-body { flex: 1; min-width: 0; }
+.row-name { margin: 0; font-weight: 600; }
+.row-desc {
+  margin: 1px 0 0; color: var(--muted); font-size: .86rem;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.row-meta { margin: 3px 0 0; color: var(--muted); font-size: .78rem; }
+.install { flex: none; padding: 8px 18px; border: 1px solid var(--line); border-radius: 999px; color: var(--brand); font-size: .9rem; font-weight: 600; }
+.install:hover { background: var(--surface); }
+.empty { padding: 26px; border-radius: 18px; background: var(--surface); color: var(--muted); text-align: center; }
+
+/* Cam kết */
+.values { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.value { padding: 18px; border-radius: 20px; background: var(--surface); }
+.value .icon { display: block; margin-bottom: 10px; font-size: 30px; stroke-width: 2.4; }
+.value.no .icon { color: var(--danger); }
+.value.yes .icon { color: var(--brand); stroke-width: 2.6; }
+.value b { display: block; font-size: 1.02rem; }
+.value span { color: var(--muted); font-size: .88rem; }
+
+footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: .8rem; }
+
+/* ---------- Thanh điều hướng dưới ---------- */
+.nav {
+  position: fixed; inset: auto 0 0 0; z-index: 6;
+  display: flex; justify-content: center;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--surface);
+}
+.nav a {
+  flex: 1; max-width: 200px; padding: 10px 0 12px;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  color: var(--muted); font-size: .75rem;
+}
+.nav .pill { display: grid; place-items: center; width: 56px; height: 30px; border-radius: 999px; }
+.nav .pill .icon { font-size: 22px; fill: currentColor; stroke: none; }
+.nav a.active { color: var(--text); font-weight: 600; }
+.nav a.active .pill { background: var(--fill); color: var(--on-fill); }
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+
+<body>
+
+<!-- Bộ icon dùng lại nhiều lần -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4" stroke-linecap="round"/></symbol>
+  <symbol id="no" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M5.3 5.3l13.4 13.4" stroke-linecap="round"/></symbol>
+  <symbol id="yes" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.5l3 3 6-6.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="home" viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/></symbol>
+  <symbol id="grid" viewBox="0 0 24 24"><path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/></symbol>
+</svg>
+
+<div class="wrap">
+  <header class="top">
+    <label class="search">
+      <svg class="icon"><use href="#search"/></svg>
+      <input id="search" type="search" placeholder="Tìm ứng dụng" autocomplete="off" aria-label="Tìm ứng dụng">
+    </label>
+    <div class="chips" id="chips" role="group" aria-label="Lọc theo danh mục"></div>
+  </header>
+
+  <main id="home">
+    <section class="section" id="apps">
+      <h2>Ứng dụng không quảng cáo</h2>
+      <p class="sub">Mở lên là dùng, không bị làm phiền</p>
+      <div class="scroller" id="scroller"></div>
+    </section>
+
+    <section class="section">
+      <h2>Tất cả ứng dụng</h2>
+      <div id="list"></div>
+    </section>
+
+    <section class="section" id="about">
+      <h2>Cam kết của chúng tôi</h2>
+      <p class="sub">Áp dụng cho mọi ứng dụng trong kho này</p>
+      <div class="values">
+        <div class="value no"><svg class="icon"><use href="#no"/></svg><b>Không quảng cáo</b><span>Không banner, không video ép xem, không popup.</span></div>
+        <div class="value no"><svg class="icon"><use href="#no"/></svg><b>Không hút máu</b><span>Không khóa tính năng, không bắt nạp tiền, không gói VIP.</span></div>
+        <div class="value yes"><svg class="icon"><use href="#yes"/></svg><b>Miễn phí thật</b><span>Tải về dùng đầy đủ ngay từ lần đầu.</span></div>
+      </div>
+    </section>
+
+    <footer>Làm để dùng thật, không để câu tiền.</footer>
+  </main>
+</div>
+
+<nav class="nav" aria-label="Điều hướng">
+  <a href="#home" class="active"><span class="pill"><svg class="icon"><use href="#home"/></svg></span>Trang chủ</a>
+  <a href="#apps"><span class="pill"><svg class="icon"><use href="#grid"/></svg></span>Ứng dụng</a>
+  <a href="#about"><span class="pill"><svg class="icon"><use href="#shield"/></svg></span>Cam kết</a>
+</nav>
+
+<script>
+"use strict";
+
+/* ===================================================================
+   DANH SÁCH ỨNG DỤNG
+   Thêm app mới: copy 1 khối { ... } bên dưới, dán thêm vào, cách nhau dấu phẩy.
+   - icon: để trống = icon xanh <> mặc định, hoặc ghi tên file ảnh (vd "app2.png")
+   - cat : danh mục, chip lọc sẽ tự sinh theo giá trị này
+   =================================================================== */
+const APPS = [
+  {
+    name: "DooCode",
+    desc: "Ứng dụng học tập viết code. Không quảng cáo, không gói VIP, học thoải mái.",
+    link: "https://caooluongg-boop.github.io/DooCode/",
+    icon: "",
+    cat: "Học tập",
+  },
+  // { name: "App 2", desc: "Mô tả", link: "https://...", icon: "app2.png", cat: "Công cụ" },
+];
+
+/* ---------- Tiện ích ---------- */
+const ALL = "Tất cả";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+const appIcon = (app, size) => app.icon
+  ? `<img class="app-icon" src="${esc(app.icon)}" width="${size}" height="${size}" alt="">`
+  : `<svg class="app-icon" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">
+       <rect width="100" height="100" rx="28" fill="#58c20f"/>
+       <path d="M42 30 22 50l20 20M58 30l20 20-20 20" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+     </svg>`;
+
+/* ---------- Giao diện từng phần ---------- */
+const chipHTML = (name, active) =>
+  `<button class="chip" data-cat="${esc(name)}" aria-pressed="${active}">${esc(name)}</button>`;
+
+const tileHTML = (app) => `
+  <a class="tile" href="${esc(app.link)}">
+    ${appIcon(app, 124)}
+    <p class="tile-name">${esc(app.name)}</p>
+    <p class="tile-meta">${esc(app.cat || "")} • Miễn phí</p>
+  </a>`;
+
+const rowHTML = (app) => `
+  <div class="row">
+    <a href="${esc(app.link)}">${appIcon(app, 64)}</a>
+    <a class="row-body" href="${esc(app.link)}">
+      <p class="row-name">${esc(app.name)}</p>
+      <p class="row-desc">${esc(app.desc)}</p>
+      <p class="row-meta">0 quảng cáo • Miễn phí</p>
+    </a>
+    <a class="install" href="${esc(app.link)}">Cài đặt</a>
+  </div>`;
+
+/* ---------- Trạng thái & vẽ lại ---------- */
+const state = { cat: ALL, query: "" };
+
+function visibleApps() {
+  return APPS.filter((app) =>
+    (state.cat === ALL || app.cat === state.cat) &&
+    `${app.name} ${app.desc}`.toLowerCase().includes(state.query)
+  );
+}
+
+function render() {
+  const cats = [ALL, ...new Set(APPS.map((a) => a.cat).filter(Boolean))];
+  const apps = visibleApps();
+
+  $("chips").innerHTML = cats.map((c) => chipHTML(c, c === state.cat)).join("");
+  $("scroller").innerHTML = apps.map(tileHTML).join("");
+  $("list").innerHTML = apps.length
+    ? apps.map(rowHTML).join("")
+    : `<div class="empty">Không tìm thấy ứng dụng nào.</div>`;
+}
+
+/* ---------- Sự kiện ---------- */
+$("chips").addEventListener("click", (e) => {
+  const chip = e.target.closest(".chip");
+  if (!chip) return;
+  state.cat = chip.dataset.cat;
+  render();
+});
+
+$("search").addEventListener("input", (e) => {
+  state.query = e.target.value.trim().toLowerCase();
+  render();
+});
+
+const navLinks = [...document.querySelectorAll(".nav a")];
+navLinks.forEach((link) => link.addEventListener("click", () => {
+  navLinks.forEach((l) => l.classList.toggle("active", l === link));
+}));
+
+render();
+</script>
+</body>
+</html>
