@@ -237,9 +237,9 @@ local function dive(direction)
 	end)
 end
 
-local HITBOX_SCALE = 6
-local REACT_RANGE = 35
-local CATCH_RANGE = 12
+local HITBOX_SCALE = 1
+local REACT_RANGE = 40
+local CATCH_RANGE = 15
 local HOLD_TIME = 1.5
 
 local aimMarker = nil
@@ -325,7 +325,7 @@ local function autoGK(id)
 			end
 		end
 		if box and not tpBusy and os.clock() - catchStart < HOLD_TIME then
-			currentBall.CFrame = rootPart.CFrame * CFrame.new(0, 0, -2)
+			currentBall.CFrame = rootPart.CFrame * CFrame.new(0, 0, -(currentBall.Size.Z / 2 + 1.5))
 			currentBall.AssemblyLinearVelocity = Vector3.zero
 			currentBall.AssemblyAngularVelocity = Vector3.zero
 		end
