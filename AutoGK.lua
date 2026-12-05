@@ -242,6 +242,19 @@ local REACT_RANGE = 40
 local CATCH_RANGE = 15
 local HOLD_TIME = 1.5
 
+local RunService = game:GetService("RunService")
+local LOOK_AHEAD = 0.15
+
+local function closestDistance(currentBall, point)
+	local start = currentBall.Position
+	local path = currentBall.AssemblyLinearVelocity * LOOK_AHEAD
+	local alpha = 0
+	if path.Magnitude > 0 then
+		alpha = math.clamp((point - start):Dot(path) / path:Dot(path), 0, 1)
+	end
+	return (start + path * alpha - point).Magnitude
+end
+
 local aimMarker = nil
 
 local function setAimMarker(position)
@@ -306,12 +319,12 @@ local function autoGK(id)
 						dive("Forward")
 					end
 				end
-				if (currentBall.Position - rootPart.Position).Magnitude < CATCH_RANGE then
+				if closestDistance(currentBall, rootPart.Position) < CATCH_RANGE then
 					if os.clock() - catchStart > HOLD_TIME + 2 then
 						catchStart = os.clock()
 					end
 				end
-				if distance < 20 then
+				if closestDistance(currentBall, box.Position) < 20 then
 					currentBall.AssemblyLinearVelocity = Vector3.zero
 					currentBall.AssemblyAngularVelocity = Vector3.zero
 				end
@@ -329,7 +342,7 @@ local function autoGK(id)
 			currentBall.AssemblyLinearVelocity = Vector3.zero
 			currentBall.AssemblyAngularVelocity = Vector3.zero
 		end
-		task.wait()
+		RunService.PreSimulation:Wait()
 	end
 	if not gkMode then
 		clearAimMarker()
