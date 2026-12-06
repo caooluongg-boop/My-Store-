@@ -348,13 +348,6 @@ local function autoGK(id)
 			elseif now >= nextGrab then
 				local target = predictShot(currentBall, box)
 				local velocity = currentBall.AssemblyLinearVelocity
-				if not target and (currentBall.Position - box.Position).Magnitude < NEAR_RANGE then
-					if box.Size.X >= box.Size.Z then
-						target = Vector3.new(currentBall.Position.X, rootPart.Position.Y, box.Position.Z)
-					else
-						target = Vector3.new(box.Position.X, rootPart.Position.Y, currentBall.Position.Z)
-					end
-				end
 				if target then
 					local offset = (currentBall.Position - box.Position) * Vector3.new(1, 0, 1)
 					if box.Size.X >= box.Size.Z then
