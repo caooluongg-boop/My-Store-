@@ -286,18 +286,35 @@ end
 local THREAT_SPEED = 3
 local ACT_TIME = 1.3
 local NEAR_RANGE = 45
-local FRONT_OFFSET = 5
+local FRONT_OFFSET = 6
 local GOAL_MARGIN = 14
 local THROW_SPEED = 70
 local REGRAB_DELAY = 0.3
 
-local function predictShot(currentBall, box)
+local lastPosition, lastTick, measuredVelocity = nil, 0, Vector3.zero
+
+local function updateVelocity(currentBall)
+	local now = os.clock()
+	if lastPosition and now > lastTick then
+		local fresh = (currentBall.Position - lastPosition) / (now - lastTick)
+		measuredVelocity = measuredVelocity:Lerp(fresh, 0.6)
+	end
+	lastPosition, lastTick = currentBall.Position, now
+	local reported = currentBall.AssemblyLinearVelocity
+	if reported.Magnitude >= measuredVelocity.Magnitude then
+		return reported
+	end
+	return measuredVelocity
+end
+
+local function predictShot(currentBall, box, velocity)
 	local position = currentBall.Position
-	local velocity = currentBall.AssemblyLinearVelocity
 	local depthIsZ = box.Size.X >= box.Size.Z
 	local pDepth = depthIsZ and position.Z or position.X
 	local vDepth = depthIsZ and velocity.Z or velocity.X
-	local gDepth = depthIsZ and box.Position.Z or box.Position.X
+	local center = depthIsZ and box.Position.Z or box.Position.X
+	local halfDepth = (depthIsZ and box.Size.Z or box.Size.X) / 2
+	local gDepth = center + (pDepth >= center and 1 or -1) * (halfDepth + FRONT_OFFSET)
 	if math.abs(vDepth) < THREAT_SPEED or (gDepth - pDepth) * vDepth <= 0 then return nil end
 	local time = (gDepth - pDepth) / vDepth
 	if time > ACT_TIME then return nil end
@@ -309,6 +326,29 @@ local function predictShot(currentBall, box)
 	local floorY = box.Position.Y - box.Size.Y / 2 + 3
 	local result = depthIsZ and Vector3.new(lateral, math.max(y, floorY), gDepth) or Vector3.new(gDepth, math.max(y, floorY), lateral)
 	return result, time
+end
+
+local function standPoint(currentBall, box)
+	local position = currentBall.Position
+	if (position - box.Position).Magnitude > NEAR_RANGE then return nil end
+	local depthIsZ = box.Size.X >= box.Size.Z
+	local center = depthIsZ and box.Position.Z or box.Position.X
+	local halfDepth = (depthIsZ and box.Size.Z or box.Size.X) / 2
+	local pDepth = depthIsZ and position.Z or position.X
+	local side = pDepth >= center and 1 or -1
+	if (pDepth - center) * side < halfDepth then return nil end
+	local gDepth = center + side * (halfDepth + FRONT_OFFSET)
+	local width = depthIsZ and box.Size.X or box.Size.Z
+	local gLateral = depthIsZ and box.Position.X or box.Position.Z
+	local lateral = depthIsZ and position.X or position.Z
+	lateral = math.clamp(lateral, gLateral - width / 2, gLateral + width / 2)
+	local y = math.max(position.Y, box.Position.Y - box.Size.Y / 2 + 3)
+	return depthIsZ and Vector3.new(lateral, y, gDepth) or Vector3.new(gDepth, y, lateral)
+end
+
+local function insideGoal(currentBall, box)
+	local offset = box.CFrame:PointToObjectSpace(currentBall.Position)
+	return math.abs(offset.X) <= box.Size.X / 2 + 4 and math.abs(offset.Y) <= box.Size.Y / 2 + 6 and math.abs(offset.Z) <= box.Size.Z / 2 + 4
 end
 
 local function throwBall(currentBall, box)
@@ -346,15 +386,13 @@ local function autoGK(id)
 					throwBall(currentBall, box)
 				end
 			elseif now >= nextGrab then
-				local target = predictShot(currentBall, box)
-				local velocity = currentBall.AssemblyLinearVelocity
+				local velocity = updateVelocity(currentBall)
+				local target = predictShot(currentBall, box, velocity)
+				if not target then
+					target = standPoint(currentBall, box)
+				end
+
 				if target then
-					local offset = (currentBall.Position - box.Position) * Vector3.new(1, 0, 1)
-					if box.Size.X >= box.Size.Z then
-						target += Vector3.new(0, 0, (offset.Z >= 0 and 1 or -1) * FRONT_OFFSET)
-					else
-						target += Vector3.new((offset.X >= 0 and 1 or -1) * FRONT_OFFSET, 0, 0)
-					end
 					setAimMarker(target)
 					rootPart.CFrame = rootPart.CFrame.Rotation + target
 					if now - lastDive > 0.1 then
@@ -364,11 +402,6 @@ local function autoGK(id)
 						else
 							dive("Forward")
 						end
-					end
-					if closestDistance(currentBall, rootPart.Position) < CATCH_RANGE
-						or (currentBall.Position - rootPart.Position).Magnitude < CATCH_RANGE then
-						holding = true
-						holdUntil = now + HOLD_TIME
 					end
 				else
 					clearAimMarker()
@@ -380,6 +413,12 @@ local function autoGK(id)
 				end
 			else
 				clearAimMarker()
+			end
+			if not holding and now >= nextGrab and (currentBall.Position - box.Position).Magnitude < REACT_RANGE
+				and (closestDistance(currentBall, rootPart.Position) < CATCH_RANGE
+				or (currentBall.Position - rootPart.Position).Magnitude < CATCH_RANGE) then
+				holding = true
+				holdUntil = now + HOLD_TIME
 			end
 		end
 		RunService.PreSimulation:Wait()
