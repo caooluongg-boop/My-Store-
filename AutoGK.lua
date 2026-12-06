@@ -255,6 +255,8 @@ local function closestDistance(currentBall, point)
 	return (start + path * alpha - point).Magnitude
 end
 
+local returnToMarker = false
+local TP_BALL_RETURN = false
 local aimMarker = nil
 
 local function setAimMarker(position)
@@ -281,71 +283,104 @@ local function clearAimMarker()
 	end
 end
 
+local THREAT_SPEED = 12
+local GOAL_MARGIN = 6
+local THROW_SPEED = 70
+local REGRAB_DELAY = 1.2
+
 local function predictShot(currentBall, box)
 	local position = currentBall.Position
 	local velocity = currentBall.AssemblyLinearVelocity
-	if math.abs(velocity.Z) < 10 then return nil end
+	local towardGoal = (box.Position - position) * Vector3.new(1, 0, 1)
+	if towardGoal.Magnitude < 0.1 then return nil end
+	local flat = velocity * Vector3.new(1, 0, 1)
+	if flat.Magnitude < THREAT_SPEED or flat:Dot(towardGoal) <= 0 then return nil end
+	if math.abs(velocity.Z) < 5 then return nil end
 	local time = (box.Position.Z - position.Z) / velocity.Z
 	if time <= 0 or time > 1.5 then return nil end
 	local x = position.X + velocity.X * time
+	if math.abs(x - box.Position.X) > box.Size.X / 2 + GOAL_MARGIN then return nil end
 	local y = position.Y + velocity.Y * time - 0.5 * workspace.Gravity * time * time
-	if math.abs(x - box.Position.X) > box.Size.X / 2 + 5 then return nil end
-	return Vector3.new(x, math.max(y, position.Y - 10, box.Position.Y - box.Size.Y / 2 + 3), box.Position.Z)
+	local floorY = box.Position.Y - box.Size.Y / 2 + 3
+	return Vector3.new(x, math.max(y, floorY), box.Position.Z), time
+end
+
+local function throwBall(currentBall, box)
+	local away = (currentBall.Position - box.Position) * Vector3.new(1, 0, 1)
+	if away.Magnitude < 0.1 then away = Vector3.new(0, 0, 1) end
+	currentBall.AssemblyLinearVelocity = away.Unit * THROW_SPEED + Vector3.new(0, 25, 0)
 end
 
 local function autoGK(id)
 	local lastDive = 0
-	local catchStart = 0
+	local holdUntil = 0
+	local nextGrab = 0
+	local holding = false
 	while gkMode and id == gkId do
-		local _, _, rootPart = getCharacter()
+		local _, humanoid, rootPart = getCharacter()
+		if not humanoid:GetStateEnabled(Enum.HumanoidStateType.Jumping) then
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+		end
+		if humanoid.JumpPower <= 0 and humanoid.JumpHeight <= 0 then
+			humanoid.JumpPower = 50
+		end
 		local currentBall = getBall()
 		currentBall.Size = originalBallSize * HITBOX_SCALE
 		local box = getTeamBox()
-		if box and not tpBusy then
-			local distance = (currentBall.Position - box.Position).Magnitude
-			local target = predictShot(currentBall, box)
-			if not target and distance < REACT_RANGE then
-				target = Vector3.new(currentBall.Position.X, rootPart.Position.Y, box.Position.Z)
-			end
-			if target and not rootPart.Anchored then
-				setAimMarker(target)
+		local now = os.clock()
+
+		if box and not tpBusy and not rootPart.Anchored then
+			if holding then
+				currentBall.CFrame = rootPart.CFrame * CFrame.new(0, 0, -(currentBall.Size.Z / 2 + 1.5))
+				currentBall.AssemblyLinearVelocity = Vector3.zero
+				currentBall.AssemblyAngularVelocity = Vector3.zero
+				if now >= holdUntil then
+					holding = false
+					nextGrab = now + REGRAB_DELAY
+					throwBall(currentBall, box)
+				end
+			elseif now >= nextGrab then
+				local target = predictShot(currentBall, box)
 				local velocity = currentBall.AssemblyLinearVelocity
-				rootPart.CFrame = rootPart.CFrame.Rotation + target
-				if os.clock() - lastDive > 1 then
-					lastDive = os.clock()
-					if math.abs(velocity.X) > math.abs(velocity.Z) then
-						dive(velocity.X > 0 and "Right" or "Left")
-					else
-						dive("Forward")
-					end
+				if not target and (currentBall.Position - box.Position).Magnitude < REACT_RANGE
+					and velocity.Magnitude < THREAT_SPEED * 2 then
+					target = Vector3.new(currentBall.Position.X, rootPart.Position.Y, box.Position.Z)
 				end
-				if closestDistance(currentBall, rootPart.Position) < CATCH_RANGE then
-					if os.clock() - catchStart > HOLD_TIME + 2 then
-						catchStart = os.clock()
+				if target then
+					setAimMarker(target)
+					rootPart.CFrame = rootPart.CFrame.Rotation + target
+					if now - lastDive > 0.6 then
+						lastDive = now
+						if math.abs(velocity.X) > 0.35 * math.abs(velocity.Z) then
+							dive(velocity.X > 0 and "Right" or "Left")
+						else
+							dive("Forward")
+						end
 					end
-				end
-				if closestDistance(currentBall, box.Position) < 20 then
-					currentBall.AssemblyLinearVelocity = Vector3.zero
-					currentBall.AssemblyAngularVelocity = Vector3.zero
+					if closestDistance(currentBall, rootPart.Position) < CATCH_RANGE then
+						holding = true
+						holdUntil = now + HOLD_TIME
+					end
+				else
+					clearAimMarker()
+					if returnToMarker and marker
+						and ((rootPart.Position - marker.Position) * Vector3.new(1, 0, 1)).Magnitude > 3 then
+						rootPart.CFrame = rootPart.CFrame.Rotation + (marker.Position + Vector3.new(0, 2, 0))
+						rootPart.AssemblyLinearVelocity = Vector3.zero
+					end
 				end
 			else
 				clearAimMarker()
-				if marker and not rootPart.Anchored
-					and ((rootPart.Position - marker.Position) * Vector3.new(1, 0, 1)).Magnitude > 3 then
-					rootPart.CFrame = rootPart.CFrame.Rotation + (marker.Position + Vector3.new(0, 2, 0))
-					rootPart.AssemblyLinearVelocity = Vector3.zero
-				end
 			end
-		end
-		if box and not tpBusy and os.clock() - catchStart < HOLD_TIME then
-			currentBall.CFrame = rootPart.CFrame * CFrame.new(0, 0, -(currentBall.Size.Z / 2 + 1.5))
-			currentBall.AssemblyLinearVelocity = Vector3.zero
-			currentBall.AssemblyAngularVelocity = Vector3.zero
 		end
 		RunService.PreSimulation:Wait()
 	end
 	if not gkMode then
 		clearAimMarker()
+		local _, humanoid = getCharacter()
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+		humanoid.JumpPower = humanoid.JumpPower > 0 and humanoid.JumpPower or 50
+		humanoid.JumpHeight = humanoid.JumpHeight > 0 and humanoid.JumpHeight or 7.2
 	end
 end
 
@@ -427,7 +462,7 @@ makeButton("TP Bóng", UDim2.fromScale(0.102, 0.813), UDim2.fromScale(0.801, 0.1
 	setActive(button, true)
 	rootPart.CFrame = oldCFrame.Rotation + (currentBall.Position + Vector3.new(0, 2, 0))
 	task.wait(0.5)
-	if rootPart.Parent then
+	if TP_BALL_RETURN and rootPart.Parent then
 		rootPart.CFrame = oldCFrame
 		rootPart.AssemblyLinearVelocity = Vector3.zero
 	end
