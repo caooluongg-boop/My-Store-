@@ -238,12 +238,12 @@ local function dive(direction)
 end
 
 local HITBOX_SCALE = 1
-local REACT_RANGE = 40
-local CATCH_RANGE = 15
-local HOLD_TIME = 1.5
+local REACT_RANGE = 120
+local CATCH_RANGE = 28
+local HOLD_TIME = 0.5
 
 local RunService = game:GetService("RunService")
-local LOOK_AHEAD = 0.15
+local LOOK_AHEAD = 0.5
 
 local function closestDistance(currentBall, point)
 	local start = currentBall.Position
@@ -283,10 +283,10 @@ local function clearAimMarker()
 	end
 end
 
-local THREAT_SPEED = 12
-local GOAL_MARGIN = 6
+local THREAT_SPEED = 4
+local GOAL_MARGIN = 10
 local THROW_SPEED = 70
-local REGRAB_DELAY = 1.2
+local REGRAB_DELAY = 0.3
 
 local function predictShot(currentBall, box)
 	local position = currentBall.Position
@@ -297,7 +297,7 @@ local function predictShot(currentBall, box)
 	if flat.Magnitude < THREAT_SPEED or flat:Dot(towardGoal) <= 0 then return nil end
 	if math.abs(velocity.Z) < 5 then return nil end
 	local time = (box.Position.Z - position.Z) / velocity.Z
-	if time <= 0 or time > 1.5 then return nil end
+	if time <= 0 or time > 5 then return nil end
 	local x = position.X + velocity.X * time
 	if math.abs(x - box.Position.X) > box.Size.X / 2 + GOAL_MARGIN then return nil end
 	local y = position.Y + velocity.Y * time - 0.5 * workspace.Gravity * time * time
@@ -349,7 +349,7 @@ local function autoGK(id)
 				if target then
 					setAimMarker(target)
 					rootPart.CFrame = rootPart.CFrame.Rotation + target
-					if now - lastDive > 0.6 then
+					if now - lastDive > 0.1 then
 						lastDive = now
 						if math.abs(velocity.X) > 0.35 * math.abs(velocity.Z) then
 							dive(velocity.X > 0 and "Right" or "Left")
